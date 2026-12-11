@@ -10,6 +10,42 @@ export interface User {
   status?: string;
 }
 
+export interface ExpenseCategory {
+  id: number;
+  name: string;
+  active: boolean;
+}
+
+export interface LateCheckoutPolicy {
+  enabled: boolean;
+  grace_minutes: number;
+  charge_mode: "hourly" | "flat";
+  rate_basis: "room_nightly_rate" | "fixed_hourly_rate";
+  hourly_rate: number;
+  flat_fee: number;
+  rounding: "ceil" | "floor";
+  maximum_charge: number | null;
+}
+
+export interface GymPolicy {
+  enabled: boolean;
+  lodger_access: "free" | "paid" | "disabled";
+  public_access: "free" | "day_pass" | "subscription" | "disabled";
+}
+
+export interface DepartmentExpense {
+  id: number;
+  expense_category_id: number;
+  category?: ExpenseCategory;
+  department: string;
+  expense_date: string;
+  amount: number;
+  receipt_reference?: string | null;
+  description?: string | null;
+  captured_by: number;
+  captured_by_user?: User;
+}
+
 export interface RoomType {
   id: number;
   code: string;
@@ -123,7 +159,7 @@ export interface RestaurantSale {
   price: number;
   date: string;
   sale_by: number;
-  verified_by: number;
+  verified_by?: number | null;
   remarks: string;
   restaurant_menu?: RestaurantMenu;
   sale_by_user?: User;
@@ -156,7 +192,7 @@ export interface BarTransaction {
   total_price: number;
   date: string;
   captured_by: number;
-  verified_by: number;
+  verified_by?: number | null;
   captured_by_user?: User;
   verified_by_user?: User;
 }
@@ -166,16 +202,23 @@ export interface GymSubscriptionType {
   name: string;
   charge: number;
   duration: number;
-  charge_period?: string;
+  charge_period?: "session" | "daily" | "weekly" | "monthly" | "annually";
+  duration_unit?: "session" | "daily" | "weekly" | "monthly" | "annually";
 }
 
 export interface GymSubscription {
   id: number;
   gym_subscription_type_id: number;
-  guest_id: number;
+  guest_id: number | null;
+  customer_type?: "lodger" | "public";
+  customer_name?: string | null;
+  customer_phone?: string | null;
   start_date: string;
   end_date: string;
   charge: number;
+  charge_per_period?: number;
+  billing_period_count?: number;
+  total_charge?: number;
   captured_by: number;
   verified_by?: number | null;
   subscription_type?: GymSubscriptionType;
@@ -281,7 +324,9 @@ export interface DashboardEvent {
 }
 
 export interface DashboardResponse {
-  stats: {
+  department?: string;
+  department_stats?: { label: string; value: number }[];
+  stats: Partial<{
     today_arrivals: number;
     yesterday_arrivals: number;
     today_departures: number;
@@ -289,7 +334,7 @@ export interface DashboardResponse {
     active_guests: number;
     occupied_rooms: number;
     total_rooms: number;
-  };
+  }>;
   recent_check_ins: {
     id: number;
     guest_name: string;

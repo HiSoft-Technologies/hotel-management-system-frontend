@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyCode } from "@/lib/currency";
 import { useEffect, useState } from "react";
 import { Search, Filter, Plus, X, Loader2, Settings, Pencil, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
@@ -123,8 +124,8 @@ export default function RoomStatusPage() {
           floor: floorFilter !== "All Floors" ? floorFilter : undefined,
           search: debouncedSearch || undefined,
         }),
-        api.checkIns(),
-        api.checkOuts(),
+        api.allCheckIns(),
+        api.allCheckOuts(),
       ]);
       return {
         rooms: roomsRes.data ?? [],
@@ -590,7 +591,7 @@ function AddRoomModal({
               <option value="">Select a room type</option>
               {roomTypes.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.name} — MWK {Number(t.base_rate ?? 0).toFixed(2)}/night
+                  {t.name} — <CurrencyCode /> {Number(t.base_rate ?? 0).toFixed(2)}/night
                 </option>
               ))}
             </select>
@@ -743,7 +744,7 @@ function AddRoomTypeModal({
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Base Rate (MWK) *
+              Base Rate (<CurrencyCode />) *
             </label>
             <input
               type="number"
@@ -876,7 +877,7 @@ function ManageRoomTypesModal({
                       {t.name}
                     </p>
                     <p className="text-xs text-gray-500">
-                      {t.code} • {t.bed_type ?? "—"} • MWK{" "}
+                      {t.code} • {t.bed_type ?? "—"} • <CurrencyCode />{" "}
                       {Number(t.base_rate ?? 0).toFixed(2)}/night
                     </p>
                   </div>

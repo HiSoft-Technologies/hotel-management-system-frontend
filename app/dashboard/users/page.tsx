@@ -84,7 +84,7 @@ export default function UsersPage() {
   };
 
   const handleDelete = async (user: User) => {
-    if (!window.confirm(`Delete user "${user.name}"?`)) return;
+    if (!window.confirm(`Disable user "${user.name}"? They will no longer be able to sign in.`)) return;
     try {
       await api.deleteUser(user.id);
       reload();
@@ -219,7 +219,8 @@ export default function UsersPage() {
                         <button
                           onClick={() => handleDelete(user)}
                           className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400"
-                          aria-label="Delete user"
+                          aria-label="Disable user"
+                          title="Disable user"
                         >
                           <Trash2 size={16} />
                         </button>

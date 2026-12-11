@@ -3,10 +3,11 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, LogOut, AlertTriangle } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { PageState } from "@/components/DataState";
 import type { CheckIn } from "@/lib/types";
+import { useAppSelector } from "@/lib/hooks";
 
 interface CheckOutData {
   activeCheckIns: CheckIn[];
@@ -21,6 +22,7 @@ function guestName(ci: CheckIn) {
 }
 
 export default function CheckOutPage() {
+  const user = useAppSelector((state) => state.auth.user);
   const router = useRouter();
   const [checkInId, setCheckInId] = useState("");
   const [checkoutDate, setCheckoutDate] = useState(
@@ -36,8 +38,8 @@ export default function CheckOutPage() {
 
   const { data, loading, error, reload } = useApi<CheckOutData>(async () => {
     const [checkInsRes, checkOutsRes] = await Promise.all([
-      api.checkIns({ page: 1 }),
-      api.checkOuts({ page: 1 }),
+      api.allCheckIns(),
+      api.allCheckOuts(),
     ]);
     const checkedOutIds = new Set(
       (checkOutsRes.data ?? []).map((c) => c.check_in_id)
@@ -76,8 +78,14 @@ export default function CheckOutPage() {
         remarks: remarks || null,
       });
 
-      if (applyPenalty && isLate) {
-        await api.createCheckOutPenalty({ check_out_id: checkOut.id });
+      if (applyPenalty) {
+        try {
+          await api.createCheckOutPenalty({ check_out_id: checkOut.id });
+        } catch (penaltyError) {
+          if (!(penaltyError instanceof ApiError && penaltyError.status === 422)) {
+            throw penaltyError;
+          }
+        }
       }
 
       router.push("/dashboard/rooms");
@@ -85,6 +93,18 @@ export default function CheckOutPage() {
       setSubmitError(e instanceof Error ? e.message : "Failed to check out.");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const voidCheckIn = async (id: number) => {
+    const reason = window.prompt("Why is this check-in being cancelled?");
+    if (!reason?.trim()) return;
+    try {
+      await api.archiveRecord("check-ins", id, reason.trim());
+      setCheckInId("");
+      reload();
+    } catch (e) {
+      setSubmitError(e instanceof Error ? e.message : "Could not cancel this check-in.");
     }
   };
 
@@ -104,11 +124,11 @@ export default function CheckOutPage() {
             ) : (
               <div className="divide-y divide-gray-100">
                 {active.map((ci) => (
+                  <div key={ci.id} className="flex items-center gap-2">
                   <button
-                    key={ci.id}
                     type="button"
                     onClick={() => setCheckInId(String(ci.id))}
-                    className={`w-full text-left px-3 py-3 rounded-lg transition-colors ${
+                    className={`flex-1 text-left px-3 py-3 rounded-lg transition-colors ${
                       Number(checkInId) === ci.id
                         ? "bg-emerald-50"
                         : "hover:bg-gray-50"
@@ -129,6 +149,8 @@ export default function CheckOutPage() {
                       </span>
                     </div>
                   </button>
+                  {user?.role === "admin" && <button type="button" onClick={() => voidCheckIn(ci.id)} className="rounded-md bg-red-50 px-2.5 py-2 text-xs font-medium text-red-700 hover:bg-red-100">Cancel</button>}
+                  </div>
                 ))}
               </div>
             )}

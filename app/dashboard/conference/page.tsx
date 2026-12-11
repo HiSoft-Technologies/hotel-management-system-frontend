@@ -1,14 +1,13 @@
 "use client";
 
+import { CurrencyCode } from "@/lib/currency";
 import { useState } from "react";
 import {
   Plus,
   Search,
   CalendarDays,
   List,
-  Clock,
   Building2,
-  DollarSign,
   X,
   Loader2,
 } from "lucide-react";
@@ -18,6 +17,7 @@ import { useDebouncedValue } from "@/lib/useDebounce";
 import { PageState } from "@/components/DataState";
 import { Pagination } from "@/components/Pagination";
 import type { ConferenceHallBooking } from "@/lib/types";
+import { useAppSelector } from "@/lib/hooks";
 
 function bookingStatus(date: string) {
   const today = new Date().toISOString().slice(0, 10);
@@ -53,6 +53,7 @@ interface ConferenceData {
 }
 
 export default function ConferencePage() {
+  const user = useAppSelector((state) => state.auth.user);
   const [viewMode, setViewMode] = useState<"calendar" | "list">("calendar");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -90,6 +91,18 @@ export default function ConferencePage() {
   const meta = data?.meta ?? { total: 0, currentPage: 1, lastPage: 1 };
   const selectedBooking =
     bookings.find((b) => b.id === selectedId) ?? bookings[0] ?? null;
+
+  const archiveBooking = async (id: number) => {
+    const reason = window.prompt("Why are you voiding this booking?");
+    if (!reason?.trim()) return;
+    try {
+      await api.archiveRecord("conference-hall-bookings", id, reason.trim());
+      setSelectedId(null);
+      reload();
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "Could not void this booking.");
+    }
+  };
 
   const today = new Date();
   const currentMonth = today.toLocaleString("default", { month: "long" });
@@ -224,7 +237,7 @@ export default function ConferencePage() {
                 bookings={bookings}
               />
             </div>
-            <BookingDetail booking={selectedBooking} />
+            <BookingDetail booking={selectedBooking} canVoid={user?.role === "admin"} onVoid={archiveBooking} />
           </div>
         ) : (
           <BookingTable
@@ -346,8 +359,12 @@ function CalendarGrid({
 
 function BookingDetail({
   booking,
+  canVoid,
+  onVoid,
 }: {
   booking: ConferenceHallBooking | null;
+  canVoid: boolean;
+  onVoid: (id: number) => void;
 }) {
   if (!booking) {
     return (
@@ -397,13 +414,13 @@ function BookingDetail({
           <div className="flex justify-between text-sm">
             <span className="text-gray-500">Charge</span>
             <span className="font-medium text-gray-800">
-              MWK {Number(booking.charge ?? 0).toFixed(2)}
+              <CurrencyCode /> {Number(booking.charge ?? 0).toFixed(2)}
             </span>
           </div>
           <div className="flex justify-between text-sm">
             <span className="text-gray-500">Overage Penalty</span>
             <span className="font-medium text-gray-800">
-              MWK {Number(booking.exceeding_penalty ?? 0).toFixed(2)}
+              <CurrencyCode /> {Number(booking.exceeding_penalty ?? 0).toFixed(2)}
             </span>
           </div>
         </div>
@@ -423,16 +440,7 @@ function BookingDetail({
           </p>
         </div>
 
-        <div className="flex gap-2 pt-3">
-          <button className="flex-1 flex items-center justify-center gap-2 px-3 py-2 border border-gray-200 text-gray-600 rounded-lg text-sm hover:bg-gray-50 transition-colors">
-            <Clock size={14} />
-            Check-in
-          </button>
-          <button className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-amber-50 text-amber-700 rounded-lg text-sm hover:bg-amber-100 transition-colors">
-            <DollarSign size={14} />
-            Add Overage
-          </button>
-        </div>
+        {canVoid && <button onClick={() => onVoid(booking.id)} className="mt-3 w-full rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-100">Void booking</button>}
       </div>
     </div>
   );
@@ -493,7 +501,7 @@ function BookingTable({
                     {b.start_time} - {b.end_time}
                   </td>
                   <td className="px-4 py-3 text-sm font-medium text-gray-800">
-                    MWK {Number(b.charge ?? 0).toFixed(2)}
+                    <CurrencyCode /> {Number(b.charge ?? 0).toFixed(2)}
                   </td>
                   <td className="px-4 py-3">
                     <span
@@ -625,7 +633,7 @@ function AddBookingModal({
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Charge (MWK) *
+              Charge (<CurrencyCode />) *
             </label>
             <input
               type="number"

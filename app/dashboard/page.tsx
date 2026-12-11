@@ -61,20 +61,18 @@ export default function DashboardPage() {
 
   const stats = data?.stats;
   const recent = data?.recent_check_ins ?? [];
-  const events = data?.events ?? [];
-
   const eventMap = useMemo(() => {
     const map = new Map<string, DashboardEvent[]>();
-    for (const ev of events) {
+    for (const ev of data?.events ?? []) {
       const list = map.get(ev.date) ?? [];
       list.push(ev);
       map.set(ev.date, list);
     }
     return map;
-  }, [events]);
+  }, [data?.events]);
 
   const occupancyRate = stats?.total_rooms
-    ? Math.round((stats.occupied_rooms / stats.total_rooms) * 100)
+    ? Math.round(((stats.occupied_rooms ?? 0) / stats.total_rooms) * 100)
     : 0;
 
   const arrivalsTrend = trendText(
@@ -108,6 +106,32 @@ export default function DashboardPage() {
           month: "short",
           day: "numeric",
         })}`;
+
+  if (data?.department) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h2 className="text-xl font-semibold text-gray-900 capitalize">{data.department.replaceAll("_", " ")} dashboard</h2>
+          <p className="mt-1 text-sm text-gray-500">Overview for your department.</p>
+        </div>
+        {loading && <p className="text-sm text-gray-500">Loading dashboard…</p>}
+        {error && <p className="text-sm text-red-600">{error}</p>}
+        {!loading && !error && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {(data.department_stats ?? []).map((item) => (
+              <StatCard
+                key={item.label}
+                icon={BedDouble}
+                label={item.label}
+                value={String(item.value)}
+                color="emerald"
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

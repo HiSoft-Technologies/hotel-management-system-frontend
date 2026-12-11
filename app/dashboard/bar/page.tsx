@@ -1,11 +1,11 @@
 "use client";
 
+import { CurrencyCode } from "@/lib/currency";
 import { useState } from "react";
 import {
   Search,
   Plus,
   Download,
-  MoreHorizontal,
   ShoppingCart,
   Receipt,
   X,
@@ -17,6 +17,7 @@ import { useDebouncedValue } from "@/lib/useDebounce";
 import { PageState } from "@/components/DataState";
 import { Pagination } from "@/components/Pagination";
 import type { BarTransaction } from "@/lib/types";
+import { useAppSelector } from "@/lib/hooks";
 
 type Tab = "sales" | "purchases";
 
@@ -43,6 +44,7 @@ function capitalize(value: string) {
 }
 
 export default function BarPage() {
+  const user = useAppSelector((s) => s.auth.user);
   const [activeTab, setActiveTab] = useState<Tab>("sales");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -52,7 +54,6 @@ export default function BarPage() {
   const [barForm, setBarForm] = useState({
     type: "beer",
     quantity: "",
-    unit: "",
     price_per_unit: "",
     date: "",
   });
@@ -87,7 +88,6 @@ export default function BarPage() {
     setBarForm({
       type: "beer",
       quantity: "",
-      unit: "",
       price_per_unit: "",
       date: new Date().toISOString().slice(0, 10),
     });
@@ -97,7 +97,6 @@ export default function BarPage() {
   const handleSubmit = async () => {
     if (
       !barForm.quantity ||
-      !barForm.unit ||
       !barForm.price_per_unit ||
       !barForm.date
     ) {
@@ -108,7 +107,6 @@ export default function BarPage() {
     const payload = {
       type: barForm.type,
       quantity: Number(barForm.quantity),
-      unit: Number(barForm.unit),
       price_per_unit: Number(barForm.price_per_unit),
       date: barForm.date,
     };
@@ -127,6 +125,27 @@ export default function BarPage() {
       setModalError(e instanceof Error ? e.message : "Failed to save.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleConfirmPurchase = async (id: number) => {
+    try {
+      if (activeTab === "purchases") await api.verifyBarPurchase(id);
+      else await api.verifyBarSale(id);
+      reload();
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "Could not confirm purchase.");
+    }
+  };
+
+  const handleArchive = async (id: number) => {
+    const reason = window.prompt("Why are you voiding this record?");
+    if (!reason?.trim()) return;
+    try {
+      await api.archiveRecord(activeTab === "sales" ? "bar-sales" : "bar-purchases", id, reason.trim());
+      reload();
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "Could not void this record.");
     }
   };
 
@@ -241,13 +260,13 @@ export default function BarPage() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-600">
-                      {Number(item.quantity ?? 0)} × {Number(item.unit ?? 0)}
+                      {Number(item.quantity ?? 0)}
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-700">
-                      MWK {Number(item.price_per_unit ?? 0).toFixed(2)}
+                      <CurrencyCode /> {Number(item.price_per_unit ?? 0).toFixed(2)}
                     </td>
                     <td className="px-4 py-3 text-sm font-medium text-gray-800">
-                      MWK {Number(item.total_price ?? 0).toFixed(2)}
+                      <CurrencyCode /> {Number(item.total_price ?? 0).toFixed(2)}
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-600">
                       {item.date}
@@ -256,12 +275,25 @@ export default function BarPage() {
                       {item.captured_by_user?.name ?? `#${item.captured_by}`}
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-600">
-                      {item.verified_by_user?.name ?? `#${item.verified_by}`}
+                      {item.verified_by_user?.name ?? (item.verified_by ? `#${item.verified_by}` : "Awaiting confirmation")}
                     </td>
                     <td className="px-4 py-3">
-                      <button className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400">
-                        <MoreHorizontal size={16} />
-                      </button>
+                      {(activeTab === "purchases"
+                        ? user?.role === "admin"
+                        : user?.role === "admin" || user?.role === "approver") &&
+                        item.verified_by == null && item.captured_by !== user?.id && (
+                          <button
+                            onClick={() => handleConfirmPurchase(item.id)}
+                            className="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 text-xs font-medium hover:bg-emerald-100"
+                          >
+                            {activeTab === "purchases" ? "Confirm" : "Approve"}
+                          </button>
+                        )}
+                      {user?.role === "admin" && (
+                        <button onClick={() => handleArchive(item.id)} className="ml-2 px-2.5 py-1 rounded-md bg-red-50 text-red-700 text-xs font-medium hover:bg-red-100">
+                          Void
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -297,7 +329,6 @@ export default function BarPage() {
 type BarFormState = {
   type: string;
   quantity: string;
-  unit: string;
   price_per_unit: string;
   date: string;
 };
@@ -330,10 +361,7 @@ function AddBarModal({
   onClose: () => void;
   onSubmit: () => void;
 }) {
-  const total =
-    (Number(form.quantity) || 0) *
-    (Number(form.unit) || 0) *
-    (Number(form.price_per_unit) || 0);
+  const total = (Number(form.quantity) || 0) * (Number(form.price_per_unit) || 0);
 
   return (
     <div
@@ -370,8 +398,7 @@ function AddBarModal({
               ))}
             </select>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
+          <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Quantity *
               </label>
@@ -384,23 +411,10 @@ function AddBarModal({
                 }
                 className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Unit *
-              </label>
-              <input
-                type="number"
-                min={0}
-                value={form.unit}
-                onChange={(e) => setForm({ ...form, unit: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
-            </div>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Price Per Unit (MWK) *
+              Price Per Unit (<CurrencyCode />) *
             </label>
             <input
               type="number"
@@ -427,7 +441,7 @@ function AddBarModal({
           <div className="flex justify-between text-sm">
             <span className="text-gray-500">Total</span>
             <span className="font-medium text-gray-800">
-              MWK {total.toFixed(2)}
+              <CurrencyCode /> {total.toFixed(2)}
             </span>
           </div>
         </div>

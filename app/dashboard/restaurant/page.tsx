@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyCode } from "@/lib/currency";
 import { useEffect, useState } from "react";
 import {
   Search,
@@ -52,6 +53,7 @@ function typeLabel(type: string) {
 }
 
 export default function RestaurantPage() {
+  const user = useAppSelector((s) => s.auth.user);
   const [activeTab, setActiveTab] = useState<Tab>("menu");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -221,6 +223,35 @@ export default function RestaurantPage() {
     }
   };
 
+  const handleConfirmPurchase = async (id: number) => {
+    try {
+      await api.verifyRestaurantFoodPurchase(id);
+      reload();
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "Could not confirm purchase.");
+    }
+  };
+
+  const handleApproveSale = async (id: number) => {
+    try {
+      await api.verifyRestaurantSale(id);
+      reload();
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "Could not approve sale.");
+    }
+  };
+
+  const handleArchive = async (resource: string, id: number) => {
+    const reason = window.prompt("Why are you voiding this record?");
+    if (!reason?.trim()) return;
+    try {
+      await api.archiveRecord(resource, id, reason.trim());
+      reload();
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "Could not void this record.");
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Tabs */}
@@ -234,6 +265,7 @@ export default function RestaurantPage() {
             key={tab.id}
             onClick={() => {
               setActiveTab(tab.id);
+              setPage(1);
               setPage(1);
             }}
             className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
@@ -293,8 +325,25 @@ export default function RestaurantPage() {
         empty={empty}
       >
         {activeTab === "menu" && <MenuTable items={menus} />}
-        {activeTab === "sales" && <SalesTable sales={sales} />}
-        {activeTab === "purchases" && <PurchasesTable purchases={purchases} />}
+        {activeTab === "sales" && (
+          <SalesTable
+            sales={sales}
+            userId={user?.id}
+            canApprove={user?.role === "admin" || user?.role === "approver"}
+            onApprove={handleApproveSale}
+            isAdmin={user?.role === "admin"}
+            onArchive={(id) => handleArchive("restaurant-sales", id)}
+          />
+        )}
+        {activeTab === "purchases" && (
+          <PurchasesTable
+            purchases={purchases}
+            userId={user?.id}
+            isAdmin={user?.role === "admin"}
+            onConfirm={handleConfirmPurchase}
+            onArchive={(id) => handleArchive("restaurant-food-purchases", id)}
+          />
+        )}
         <Pagination
           currentPage={meta.currentPage}
           lastPage={meta.lastPage}
@@ -382,7 +431,7 @@ function MenuTable({ items }: { items: RestaurantMenu[] }) {
                   </span>
                 </td>
                 <td className="px-4 py-3 text-sm font-medium text-gray-800">
-                  MWK {Number(item.price ?? 0).toFixed(2)}
+                  <CurrencyCode /> {Number(item.price ?? 0).toFixed(2)}
                 </td>
                 <td className="px-4 py-3 text-sm text-gray-500 max-w-xs truncate">
                   {item.description}
@@ -401,7 +450,14 @@ function MenuTable({ items }: { items: RestaurantMenu[] }) {
   );
 }
 
-function SalesTable({ sales }: { sales: RestaurantSale[] }) {
+function SalesTable({ sales, userId, canApprove, onApprove, isAdmin, onArchive }: {
+  sales: RestaurantSale[];
+  userId?: number;
+  canApprove: boolean;
+  onApprove: (id: number) => void;
+  isAdmin: boolean;
+  onArchive: (id: number) => void;
+}) {
   return (
     <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
       <div className="overflow-x-auto">
@@ -423,6 +479,10 @@ function SalesTable({ sales }: { sales: RestaurantSale[] }) {
               <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase">
                 Verified By
               </th>
+              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase">
+                Approval
+              </th>
+              {isAdmin && <th className="px-4 py-3" />}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -432,15 +492,26 @@ function SalesTable({ sales }: { sales: RestaurantSale[] }) {
                   {sale.restaurant_menu?.name ?? `#${sale.restaurant_menu_id}`}
                 </td>
                 <td className="px-4 py-3 text-sm text-gray-700">
-                  MWK {Number(sale.price ?? 0).toFixed(2)}
+                  <CurrencyCode /> {Number(sale.price ?? 0).toFixed(2)}
                 </td>
                 <td className="px-4 py-3 text-sm text-gray-600">{sale.date}</td>
                 <td className="px-4 py-3 text-sm text-gray-600">
                   {sale.sale_by_user?.name ?? `#${sale.sale_by}`}
                 </td>
                 <td className="px-4 py-3 text-sm text-gray-600">
-                  {sale.verified_by_user?.name ?? `#${sale.verified_by}`}
+                  {sale.verified_by_user?.name ?? (sale.verified_by ? `#${sale.verified_by}` : "Awaiting approval")}
                 </td>
+                <td className="px-4 py-3 text-sm text-gray-600">
+                  {canApprove && sale.verified_by == null && sale.sale_by !== userId && (
+                    <button
+                      onClick={() => onApprove(sale.id)}
+                      className="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 text-xs font-medium hover:bg-emerald-100"
+                    >
+                      Approve
+                    </button>
+                  )}
+                </td>
+                {isAdmin && <td className="px-4 py-3"><button onClick={() => onArchive(sale.id)} className="rounded-md bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100">Void</button></td>}
               </tr>
             ))}
           </tbody>
@@ -450,7 +521,13 @@ function SalesTable({ sales }: { sales: RestaurantSale[] }) {
   );
 }
 
-function PurchasesTable({ purchases }: { purchases: RestaurantFoodPurchase[] }) {
+function PurchasesTable({ purchases, userId, isAdmin, onConfirm, onArchive }: {
+  purchases: RestaurantFoodPurchase[];
+  userId?: number;
+  isAdmin: boolean;
+  onConfirm: (id: number) => void;
+  onArchive: (id: number) => void;
+}) {
   return (
     <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
       <div className="overflow-x-auto">
@@ -478,6 +555,10 @@ function PurchasesTable({ purchases }: { purchases: RestaurantFoodPurchase[] }) 
               <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase">
                 Captured By
               </th>
+              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase">
+                Confirmation
+              </th>
+              {isAdmin && <th className="px-4 py-3" />}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -490,10 +571,10 @@ function PurchasesTable({ purchases }: { purchases: RestaurantFoodPurchase[] }) 
                   {p.quantity} {p.unit}
                 </td>
                 <td className="px-4 py-3 text-sm text-gray-700">
-                  MWK {Number(p.unit_cost ?? 0).toFixed(2)}
+                  <CurrencyCode /> {Number(p.unit_cost ?? 0).toFixed(2)}
                 </td>
                 <td className="px-4 py-3 text-sm font-medium text-gray-800">
-                  MWK {Number(p.total_cost ?? 0).toFixed(2)}
+                  <CurrencyCode /> {Number(p.total_cost ?? 0).toFixed(2)}
                 </td>
                 <td className="px-4 py-3 text-sm text-gray-600">
                   {p.purchase_date}
@@ -504,6 +585,18 @@ function PurchasesTable({ purchases }: { purchases: RestaurantFoodPurchase[] }) 
                 <td className="px-4 py-3 text-sm text-gray-600">
                   {p.captured_by_user?.name ?? "—"}
                 </td>
+                <td className="px-4 py-3 text-sm text-gray-600">
+                  {p.verified_by_user?.name ?? (p.verified_by ? `#${p.verified_by}` : "Awaiting confirmation")}
+                  {isAdmin && p.verified_by == null && p.captured_by !== userId && (
+                    <button
+                      onClick={() => onConfirm(p.id)}
+                      className="ml-2 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 text-xs font-medium hover:bg-emerald-100"
+                    >
+                      Confirm
+                    </button>
+                  )}
+                </td>
+                {isAdmin && <td className="px-4 py-3"><button onClick={() => onArchive(p.id)} className="rounded-md bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100">Void</button></td>}
               </tr>
             ))}
           </tbody>
@@ -657,7 +750,7 @@ function AddMenuModal({
       </div>
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">
-          Price (MWK) *
+          Price (<CurrencyCode />) *
         </label>
         <input
           type="number"
@@ -723,14 +816,14 @@ function AddSaleModal({
           <option value="">Select an item</option>
           {menus.map((m) => (
             <option key={m.id} value={m.id}>
-              {m.name} — MWK {Number(m.price ?? 0).toFixed(2)}
+              {m.name} — <CurrencyCode /> {Number(m.price ?? 0).toFixed(2)}
             </option>
           ))}
         </select>
       </div>
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">
-          Price (MWK) *
+          Price (<CurrencyCode />) *
         </label>
         <input
           type="number"
@@ -860,7 +953,7 @@ function AddPurchaseModal({
       <div className="flex justify-between text-sm">
         <span className="text-gray-500">Total Cost</span>
         <span className="font-medium text-gray-800">
-          MWK {totalCost.toFixed(2)}
+          <CurrencyCode /> {totalCost.toFixed(2)}
         </span>
       </div>
       <div>

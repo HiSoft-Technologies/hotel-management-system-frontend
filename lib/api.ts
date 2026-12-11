@@ -6,10 +6,14 @@ import type {
   CheckOutPenalties,
   ConferenceHallBooking,
   DashboardResponse,
+  DepartmentExpense,
+  ExpenseCategory,
   Guest,
   GymSubscription,
   GymSubscriptionType,
   LoginResponse,
+  GymPolicy,
+  LateCheckoutPolicy,
   Paginated,
   RestaurantFoodPurchase,
   RestaurantMenu,
@@ -78,10 +82,15 @@ async function request<T>(
       window.location.href = "/login";
     }
 
-    const message =
+    const fields = typeof body === "object" && body !== null && "errors" in body
+      ? Object.entries((body as { errors?: Record<string, string[]> }).errors ?? {})
+          .map(([field, messages]) => `${field}: ${messages.join(" ")}`).join(" ")
+      : "";
+    const message = fields || (
       typeof body === "object" && body !== null && "message" in body
         ? String((body as { message: unknown }).message)
-        : `Request failed (${res.status})`;
+        : `Request failed (${res.status})`
+    );
     throw new ApiError(message, res.status);
   }
 
@@ -219,6 +228,7 @@ export const api = {
   // Check-in / check-out
   checkIns: (params: { page?: number } = {}) =>
     list<CheckIn>(withQuery("/check-ins", params)),
+  allCheckIns: () => listAll<CheckIn>("/check-ins"),
   createCheckIn: (payload: Record<string, unknown>) =>
     request<CheckIn>("/check-ins", {
       method: "POST",
@@ -226,6 +236,7 @@ export const api = {
     }),
   checkOuts: (params: { page?: number } = {}) =>
     list<CheckOut>(withQuery("/check-outs", params)),
+  allCheckOuts: () => listAll<CheckOut>("/check-outs"),
   createCheckOut: async (payload: Record<string, unknown>) => {
     const res = await request<{ data: CheckOut }>("/check-outs", {
       method: "POST",
@@ -265,12 +276,26 @@ export const api = {
     });
     return res.data;
   },
+  verifyRestaurantSale: async (id: number) => {
+    const res = await request<{ data: RestaurantSale }>(
+      `/restaurant-sales/${id}/verify`,
+      { method: "POST" }
+    );
+    return res.data;
+  },
   createRestaurantFoodPurchase: async (
     payload: Partial<RestaurantFoodPurchase>
   ) => {
     const res = await request<{ data: RestaurantFoodPurchase }>(
       "/restaurant-food-purchases",
       { method: "POST", body: JSON.stringify(payload) }
+    );
+    return res.data;
+  },
+  verifyRestaurantFoodPurchase: async (id: number) => {
+    const res = await request<{ data: RestaurantFoodPurchase }>(
+      `/restaurant-food-purchases/${id}/verify`,
+      { method: "POST" }
     );
     return res.data;
   },
@@ -287,11 +312,24 @@ export const api = {
     });
     return res.data;
   },
+  verifyBarSale: async (id: number) => {
+    const res = await request<{ data: BarTransaction }>(`/bar-sales/${id}/verify`, {
+      method: "POST",
+    });
+    return res.data;
+  },
   createBarPurchase: async (payload: Partial<BarTransaction>) => {
     const res = await request<{ data: BarTransaction }>("/bar-purchases", {
       method: "POST",
       body: JSON.stringify(payload),
     });
+    return res.data;
+  },
+  verifyBarPurchase: async (id: number) => {
+    const res = await request<{ data: BarTransaction }>(
+      `/bar-purchases/${id}/verify`,
+      { method: "POST" }
+    );
     return res.data;
   },
 
@@ -303,10 +341,30 @@ export const api = {
   } = {}) => list<GymSubscription>(withQuery("/gym-subscriptions", params)),
   gymSubscriptionTypes: () =>
     listAll<GymSubscriptionType>("/gym-subscription-types"),
+  createGymSubscriptionType: async (payload: Partial<GymSubscriptionType>) => {
+    const res = await request<{ data: GymSubscriptionType }>("/gym-subscription-types", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    return res.data;
+  },
+  updateGymSubscriptionType: async (id: number, payload: Partial<GymSubscriptionType>) => {
+    const res = await request<{ data: GymSubscriptionType }>(`/gym-subscription-types/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+    return res.data;
+  },
   createGymSubscription: async (payload: Partial<GymSubscription>) => {
     const res = await request<{ data: GymSubscription }>("/gym-subscriptions", {
       method: "POST",
       body: JSON.stringify(payload),
+    });
+    return res.data;
+  },
+  verifyGymSubscription: async (id: number) => {
+    const res = await request<{ data: GymSubscription }>(`/gym-subscriptions/${id}/verify`, {
+      method: "POST",
     });
     return res.data;
   },
@@ -364,6 +422,7 @@ export const api = {
   // Users (admin)
   users: (params: { page?: number; search?: string } = {}) =>
     list<User>(withQuery("/users", params)),
+  allUsers: () => listAll<User>("/users"),
   createUser: async (payload: Partial<User> & { password?: string }) => {
     const res = await request<{ data: User }>("/users", {
       method: "POST",
@@ -383,6 +442,76 @@ export const api = {
   },
   deleteUser: (id: number) =>
     request<void>(`/users/${id}`, { method: "DELETE" }),
+  archiveRecord: (resource: string, id: number, reason: string) =>
+    request<void>(`/${resource}/${id}`, {
+      method: "DELETE",
+      body: JSON.stringify({ reason }),
+    }),
+
+  // Department expenses and the shared category list
+  expenseCategories: () => list<ExpenseCategory>("/expense-categories"),
+  createExpenseCategory: async (name: string) => {
+    const res = await request<{ data: ExpenseCategory }>("/expense-categories", {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    });
+    return res.data;
+  },
+  departmentExpenses: (params: { page?: number; department?: string } = {}) =>
+    list<DepartmentExpense>(withQuery("/department-expenses", params)),
+  createDepartmentExpense: async (payload: Partial<DepartmentExpense>) => {
+    const res = await request<{ data: DepartmentExpense }>("/department-expenses", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    return res.data;
+  },
+  lateCheckoutPolicy: async () => {
+    const res = await request<{ data: LateCheckoutPolicy }>("/organization-settings/late-checkout");
+    return res.data;
+  },
+  updateLateCheckoutPolicy: async (policy: LateCheckoutPolicy) => {
+    const res = await request<{ data: LateCheckoutPolicy }>("/organization-settings/late-checkout", {
+      method: "PUT",
+      body: JSON.stringify(policy),
+    });
+    return res.data;
+  },
+  departmentApprovers: async () => {
+    const res = await request<{ data: Record<string, number[]> }>("/organization-settings/department-approvers");
+    return res.data;
+  },
+  updateDepartmentApprovers: async (approvers: Record<string, number[]>) => {
+    const res = await request<{ data: Record<string, number[]> }>("/organization-settings/department-approvers", {
+      method: "PUT",
+      body: JSON.stringify({ approvers }),
+    });
+    return res.data;
+  },
+  gymPolicy: async () => {
+    const res = await request<{ data: GymPolicy }>("/organization-settings/gym");
+    return res.data;
+  },
+  updateGymPolicy: async (policy: GymPolicy) => {
+    const res = await request<{ data: GymPolicy }>("/organization-settings/gym", {
+      method: "PUT",
+      body: JSON.stringify(policy),
+    });
+    return res.data;
+  },
+  hotelCurrency: async () => {
+    const res = await request<{ data: { currency: string } }>("/organization-settings/currency");
+    return res.data.currency;
+  },
+  updateHotelCurrency: async (currency: string) => {
+    const res = await request<{ data: { currency: string } }>("/organization-settings/currency", {
+      method: "PUT",
+      body: JSON.stringify({ currency }),
+    });
+    return res.data.currency;
+  },
+  auditLogs: (params: { page?: number; per_page?: number; subject_type?: string; subject_id?: string; event?: string } = {}) =>
+    list<Record<string, unknown>>(withQuery("/audit-logs", params)),
 };
 
 // --- Auth session helpers -------------------------------------------------

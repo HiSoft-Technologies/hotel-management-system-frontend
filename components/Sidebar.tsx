@@ -16,27 +16,48 @@ import {
   PlusCircle,
   LogOut,
   Users,
+  ReceiptText,
+  Settings,
 } from "lucide-react";
 import { useState } from "react";
 import { useAppSelector } from "@/lib/hooks";
+import { useApi } from "@/lib/useApi";
+import { api } from "@/lib/api";
 
-const navigation = [
-  { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { name: "Rooms", href: "/dashboard/rooms", icon: Hotel },
-  { name: "Check Out", href: "/dashboard/check-out", icon: LogOut },
-  { name: "Restaurant", href: "/dashboard/restaurant", icon: UtensilsCrossed },
-  { name: "Bar", href: "/dashboard/bar", icon: Beer },
-  { name: "Gym", href: "/dashboard/gym", icon: Dumbbell },
-  { name: "Spa", href: "/dashboard/spa", icon: Sparkles },
-  { name: "Pool", href: "/dashboard/swimming", icon: Waves },
-  { name: "Conference", href: "/dashboard/conference", icon: Building2 },
-  { name: "Users", href: "/dashboard/users", icon: Users },
+const navigation: {
+  name: string;
+  href: string;
+  icon: typeof LayoutDashboard;
+  departments?: string[];
+  adminOnly?: boolean;
+  featureKey?: "gym";
+}[] = [
+  { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, departments: [] },
+  { name: "Rooms", href: "/dashboard/rooms", icon: Hotel, departments: ["rooms"] },
+  { name: "Check Out", href: "/dashboard/check-out", icon: LogOut, departments: ["rooms"] },
+  { name: "Restaurant", href: "/dashboard/restaurant", icon: UtensilsCrossed, departments: ["restaurant"] },
+  { name: "Bar", href: "/dashboard/bar", icon: Beer, departments: ["bar"] },
+  { name: "Gym", href: "/dashboard/gym", icon: Dumbbell, departments: ["gym"], featureKey: "gym" },
+  { name: "Spa", href: "/dashboard/spa", icon: Sparkles, departments: ["spa"] },
+  { name: "Pool", href: "/dashboard/swimming", icon: Waves, departments: ["swimming_pool"] },
+  { name: "Conference", href: "/dashboard/conference", icon: Building2, departments: ["hall"] },
+  { name: "Expenses", href: "/dashboard/expenses", icon: ReceiptText, departments: ["rooms", "restaurant", "bar", "gym", "spa", "swimming_pool", "hall"] },
+  { name: "Settings", href: "/dashboard/settings", icon: Settings, adminOnly: true },
+  { name: "Users", href: "/dashboard/users", icon: Users, adminOnly: true },
 ];
 
 export default function Sidebar() {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const user = useAppSelector((s) => s.auth.user);
+  const isAdmin = user?.role === "admin";
+  const { data: gymPolicy } = useApi(() => api.gymPolicy(), []);
+  const visibleNavigation = navigation.filter((item) =>
+    (item.featureKey !== "gym" || gymPolicy?.enabled === true) &&
+    (isAdmin || item.adminOnly
+      ? isAdmin
+      : item.departments?.length === 0 || item.departments?.includes(user?.department ?? ""))
+  );
 
   const initials = user?.name
     ? user.name
@@ -70,7 +91,7 @@ export default function Sidebar() {
       </div>
 
       {/* New Reservation Button */}
-      {!collapsed && (
+      {!collapsed && (isAdmin || (user?.role === "capturer" && user.department === "rooms")) && (
         <div className="px-3 pt-4 pb-2">
           <Link
             href="/dashboard/check-in"
@@ -91,7 +112,7 @@ export default function Sidebar() {
         >
           Lodge Management
         </p>
-        {navigation.map((item) => {
+        {visibleNavigation.map((item) => {
           const isActive =
             pathname === item.href ||
             (item.href !== "/dashboard" && pathname.startsWith(item.href));

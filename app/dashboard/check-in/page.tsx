@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyCode } from "@/lib/currency";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -234,7 +235,7 @@ export default function CheckInPage() {
                               {room.name}
                             </p>
                             <p className="text-xs text-gray-500">
-                              {room.room_type?.name ?? "—"} • MWK
+                              {room.room_type?.name ?? "—"} • <CurrencyCode />
                               {Number(room.room_type?.base_rate ?? 0).toFixed(2)}
                               /night
                             </p>
@@ -546,10 +547,10 @@ export default function CheckInPage() {
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between">
                   <span className="text-gray-500">
-                    Room Rate (MWK {roomRate.toFixed(2)} × {nights})
+                    Room Rate (<CurrencyCode /> {roomRate.toFixed(2)} × {nights})
                   </span>
                   <span className="font-medium text-gray-800">
-                    MWK {total.toFixed(2)}
+                    <CurrencyCode /> {total.toFixed(2)}
                   </span>
                 </div>
                 <div className="flex justify-between pt-3 border-t border-gray-200">
@@ -557,7 +558,7 @@ export default function CheckInPage() {
                     Total Balance
                   </span>
                   <span className="font-bold text-lg text-gray-900">
-                    MWK {total.toFixed(2)}
+                    <CurrencyCode /> {total.toFixed(2)}
                   </span>
                 </div>
               </div>

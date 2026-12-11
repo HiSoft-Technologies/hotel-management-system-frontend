@@ -1,5 +1,6 @@
 "use client";
 
+import { CurrencyCode } from "@/lib/currency";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Search, User, Clock, CalendarDays, X, Loader2 } from "lucide-react";
 import { api, pageMeta } from "@/lib/api";
@@ -20,6 +21,7 @@ interface SpaData {
 }
 
 export default function SpaPage() {
+  const user = useAppSelector((state) => state.auth.user);
   const [serviceFilter, setServiceFilter] = useState("All Services");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -75,6 +77,17 @@ export default function SpaPage() {
   const appointments = data?.appointments ?? [];
   const services = useAppSelector((s) => s.reference.spaServices);
   const meta = data?.meta ?? { total: 0, currentPage: 1, lastPage: 1 };
+
+  const archiveAppointment = async (id: number) => {
+    const reason = window.prompt("Why are you voiding this appointment?");
+    if (!reason?.trim()) return;
+    try {
+      await api.archiveRecord("spa-appointments", id, reason.trim());
+      reload();
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "Could not void this appointment.");
+    }
+  };
 
   const sorted = useMemo(
     () =>
@@ -291,8 +304,9 @@ export default function SpaPage() {
                     )}
                     <div className="text-right">
                       <p className="text-sm font-medium text-gray-800">
-                        MWK {Number(appt.charge ?? 0).toFixed(2)}
+                        <CurrencyCode /> {Number(appt.charge ?? 0).toFixed(2)}
                       </p>
+                      {user?.role === "admin" && <button onClick={() => archiveAppointment(appt.id)} className="mt-1 rounded-md bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100">Void</button>}
                     </div>
                   </div>
                 ))}
@@ -405,7 +419,7 @@ function AddAppointmentModal({
               <option value="">Select a service</option>
               {services.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.name} — MWK {Number(s.charge ?? 0).toFixed(2)}
+                  {s.name} — <CurrencyCode /> {Number(s.charge ?? 0).toFixed(2)}
                 </option>
               ))}
             </select>
@@ -492,7 +506,7 @@ function AddAppointmentModal({
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Charge (MWK)
+              Charge (<CurrencyCode />)
             </label>
             <input
               type="number"
@@ -616,7 +630,7 @@ function AddServiceModal({
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Charge (MWK)
+              Charge (<CurrencyCode />)
             </label>
             <input
               type="number"

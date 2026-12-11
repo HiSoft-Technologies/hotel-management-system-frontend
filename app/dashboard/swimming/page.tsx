@@ -1,11 +1,11 @@
 "use client";
 
+import { CurrencyCode } from "@/lib/currency";
 import { useState } from "react";
 import {
   Search,
   Plus,
   Download,
-  MoreHorizontal,
   Clock,
   Users,
   Waves,
@@ -18,6 +18,7 @@ import { useDebouncedValue } from "@/lib/useDebounce";
 import { PageState } from "@/components/DataState";
 import { Pagination } from "@/components/Pagination";
 import type { SwimmingPoolSession } from "@/lib/types";
+import { useAppSelector } from "@/lib/hooks";
 
 interface SwimmingData {
   sessions: SwimmingPoolSession[];
@@ -30,6 +31,7 @@ interface SwimmingData {
 }
 
 export default function SwimmingPage() {
+  const user = useAppSelector((state) => state.auth.user);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const debouncedSearch = useDebouncedValue(search);
@@ -67,6 +69,17 @@ export default function SwimmingPage() {
   );
 
   const sessions = data?.sessions ?? [];
+
+  const archiveSession = async (id: number) => {
+    const reason = window.prompt("Why are you voiding this pool session?");
+    if (!reason?.trim()) return;
+    try {
+      await api.archiveRecord("swimming-pool-sessions", id, reason.trim());
+      reload();
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "Could not void this session.");
+    }
+  };
   const meta = data?.meta ?? { total: 0, currentPage: 1, lastPage: 1 };
   const stats = data?.stats ?? {
     total_sessions: 0,
@@ -149,7 +162,7 @@ export default function SwimmingPage() {
             </div>
           </div>
           <p className="text-2xl font-bold text-gray-900">
-            MWK {stats.total_revenue.toFixed(2)}
+            <CurrencyCode /> {stats.total_revenue.toFixed(2)}
           </p>
         </div>
         <div className="bg-white rounded-xl border border-gray-200 p-4">
@@ -260,7 +273,7 @@ export default function SwimmingPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-sm font-medium text-gray-800">
-                      MWK {Number(session.charge ?? 0).toFixed(2)}
+                      <CurrencyCode /> {Number(session.charge ?? 0).toFixed(2)}
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-600">
                       {session.entry_time}
@@ -276,9 +289,7 @@ export default function SwimmingPage() {
                       {session.verified_by_user?.name ?? "—"}
                     </td>
                     <td className="px-4 py-3">
-                      <button className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400">
-                        <MoreHorizontal size={16} />
-                      </button>
+                      {user?.role === "admin" && <button onClick={() => archiveSession(session.id)} className="rounded-md bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100">Void</button>}
                     </td>
                   </tr>
                 ))}
@@ -425,7 +436,7 @@ function AddSessionModal({
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Charge (MWK)
+              Charge (<CurrencyCode />)
             </label>
             <input
               type="number"
