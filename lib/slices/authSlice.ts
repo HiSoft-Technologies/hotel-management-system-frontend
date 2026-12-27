@@ -5,20 +5,10 @@ interface AuthState {
   user: User | null;
 }
 
-function initialUser(): User | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem("hms_session");
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { user?: User | null };
-    return parsed?.user ?? null;
-  } catch {
-    return null;
-  }
-}
-
 const initialState: AuthState = {
-  user: initialUser(),
+  // Keep the initial state identical during server rendering and hydration.
+  // DashboardLayout loads the authenticated user from the API after mount.
+  user: null,
 };
 
 const authSlice = createSlice({

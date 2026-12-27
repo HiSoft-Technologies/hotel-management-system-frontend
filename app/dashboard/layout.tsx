@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import Sidebar from "@/components/Sidebar";
 import Header from "@/components/Header";
-import { api, clearSession } from "@/lib/api";
+import { api, clearSession, getSession } from "@/lib/api";
 import { useAppDispatch } from "@/lib/hooks";
 import { clearUser, setUser } from "@/lib/slices/authSlice";
 import { CurrencyProvider } from "@/lib/currency";
@@ -16,6 +16,9 @@ export default function DashboardLayout({
   const dispatch = useAppDispatch();
   useEffect(() => {
     let active = true;
+    const cachedUser = getSession().user;
+    if (cachedUser) dispatch(setUser(cachedUser));
+
     api.me().then((user) => {
       if (active) dispatch(setUser(user));
     }).catch(() => {

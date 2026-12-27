@@ -160,8 +160,9 @@ export const api = {
     return request<void>("/logout", { method: "POST" });
   },
 
-  me() {
-    return request<User>("/user");
+  async me() {
+    const response = await request<User | { data: User }>("/user");
+    return "data" in response ? response.data : response;
   },
 
   // Dashboard

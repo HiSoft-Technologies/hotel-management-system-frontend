@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { api, saveSession } from "@/lib/api";
 import { useAppDispatch } from "@/lib/hooks";
@@ -41,9 +42,14 @@ export default function LoginPage() {
       <div className="w-full max-w-md">
         {/* Brand */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-900 text-white text-2xl font-bold mb-4">
-            HL
-          </div>
+          <Image
+            src="/highlands-lodge-mark.svg"
+            alt="Highlands Lodge mountain and lodge logo"
+            width={76}
+            height={76}
+            priority
+            className="mx-auto mb-4 h-[76px] w-[76px]"
+          />
           <h1 className="text-2xl font-bold text-gray-900">LodgeOps</h1>
           <p className="text-gray-500 mt-1">Operational Management Portal</p>
         </div>
