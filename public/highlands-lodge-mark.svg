@@ -1,21 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none">
-  <defs>
-    <linearGradient id="forest" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#0F6650"/>
-      <stop offset="1" stop-color="#07392F"/>
-    </linearGradient>
-    <linearGradient id="gold" x1="31" y1="32" x2="96" y2="100" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#F3DDA2"/>
-      <stop offset="1" stop-color="#C89D50"/>
-    </linearGradient>
-  </defs>
-  <rect x="3" y="3" width="122" height="122" rx="34" fill="url(#forest)"/>
-  <rect x="3.75" y="3.75" width="120.5" height="120.5" rx="33.25" stroke="#D5B66F" stroke-opacity=".36" stroke-width="1.5"/>
-  <path d="M24 75.5 48.5 45l14.8 17.8L79.7 39 105 75.5" stroke="#F4F1E7" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="m35 75.5 16.7-20.2L63.3 68l15.8-19 14.4 26.5" stroke="url(#gold)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M25 80h78" stroke="#D8C18D" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
-  <path d="M45 101V86.5L64 75l19 11.5V101" stroke="url(#gold)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M57 101V89h14v12" stroke="#F4F1E7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M92 26v9m-4.5-4.5h9" stroke="url(#gold)" stroke-width="2.5" stroke-linecap="round"/>
-  <circle cx="31" cy="43" r="2" fill="#E5D3A2" fill-opacity=".8"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 250" fill="none">
+  <path d="M100 10 C46 10 18 58 18 105 C18 168 56 240 100 240 C144 240 182 168 182 105 C182 58 154 10 100 10 Z" fill="#0d1117"/>
+  <circle cx="100" cy="72" r="24" fill="#10d9a0"/>
 </svg>

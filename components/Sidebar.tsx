@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -76,6 +77,13 @@ export default function Sidebar() {
     >
       {/* Brand */}
       <div className="flex items-center gap-3 px-4 py-5 border-b border-emerald-800">
+        <Image
+          src="/highlands-lodge-logo.png"
+          alt="Highlands Lodge"
+          width={26}
+          height={40}
+          className="shrink-0"
+        />
         {!collapsed && (
           <div className="flex-1 min-w-0">
             <h1 className="text-lg font-bold truncate">Highlands Lodge</h1>

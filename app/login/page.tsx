@@ -43,12 +43,12 @@ export default function LoginPage() {
         {/* Brand */}
         <div className="text-center mb-8">
           <Image
-            src="/highlands-lodge-mark.svg"
-            alt="Highlands Lodge mountain and lodge logo"
-            width={76}
-            height={76}
+            src="/highlands-lodge-logo.png"
+            alt="Highlands Lodge logo"
+            width={78}
+            height={121}
             priority
-            className="mx-auto mb-4 h-[76px] w-[76px]"
+            className="mx-auto mb-4 h-[121px] w-[78px]"
           />
           <h1 className="text-2xl font-bold text-gray-900">LodgeOps</h1>
           <p className="text-gray-500 mt-1">Operational Management Portal</p>
